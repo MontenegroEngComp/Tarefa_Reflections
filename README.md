@@ -1,6 +1,6 @@
 # Leitura da Anotação Tabela com Reflection
 
-Atividade do curso Desenvolvedor Back-End Java (EBAC), Módulo 19: um programa que lê, em tempo de execução, o nome da tabela informado na anotação `@Tabela` de cada classe e o imprime no console.
+Atividade do curso Desenvolvedor Back-End Java (EBAC), Módulo 19: um programa que lê, em tempo de execução, o nome da tabela informado na anotação `@Tabela` de cada classe e o imprime no console. Com esse nome, também monta o texto de uma consulta SQL.
 
 **Autora:** Clarisse Montenegro
 
@@ -35,6 +35,8 @@ A leitura acontece no método `lerNome`, em [LeitorDeTabela](src/reflections/Lei
 
 Sem o passo 1, `getAnnotation` devolveria `null` para `Endereco`, e o passo 3 causaria um `NullPointerException`, que não explica o problema.
 
+Depois do passo 3, o método ainda recusa um nome vazio. O compilador obriga a informar um texto em `@Tabela`, mas aceita `@Tabela("")`.
+
 O parâmetro do método é `Class<?>`, que aceita qualquer classe. Por isso o leitor não precisa conhecer `Cliente` nem `Produto`, e uma nova classe anotada funciona sem mudar o código dele.
 
 ### Por que a anotação precisa de `RUNTIME`
@@ -48,6 +50,26 @@ A política de retenção define até quando a anotação existe:
 | `RUNTIME` | No código-fonte, no `.class` e na memória, com o programa em execução | Sim |
 
 Com `CLASS` no lugar de `RUNTIME`, o programa compila do mesmo jeito, mas informa que nenhuma das três classes tem a anotação.
+
+### Da anotação à consulta
+
+[MontadorDeConsulta](src/reflections/MontadorDeConsulta.java) mostra um uso prático do valor lido. O nome da tabela vem da anotação, e as colunas vêm dos atributos da classe, obtidos com `getDeclaredFields()`:
+
+```text
+SELECT nome, cpf FROM tb_cliente
+```
+
+Atributos `static` ficam de fora, porque pertencem à classe e não a cada registro. Bibliotecas de banco de dados, como as que seguem a JPA, usam essa mesma ideia.
+
+## Melhorias aplicadas
+
+O enunciado pede para ler a anotação e imprimir o nome da tabela. Além disso, o projeto tem:
+
+| Melhoria | Antes | Agora |
+|---|---|---|
+| Nome de tabela vazio | `@Tabela("")` imprimia `Cliente -> `, sem nenhum aviso | Mensagem que informa a classe e o problema |
+| Consulta a partir da anotação | O nome lido era só impresso | O nome é usado para montar um `SELECT` com os atributos da classe |
+| Classe sem atributos | Não se aplicava | Mensagem clara, em vez de um `SELECT` sem colunas |
 
 ## Ambiente
 
@@ -82,9 +104,12 @@ O primeiro comando gera os arquivos compilados na pasta `out/`, que fica fora do
 Cliente -> tb_cliente
 Produto -> tb_produto
 Erro: A classe Endereco não tem a anotação @Tabela
+
+SELECT nome, cpf FROM tb_cliente
+SELECT codigo, nome FROM tb_produto
 ```
 
-A última linha faz parte da demonstração: `Endereco` não tem a anotação de propósito.
+A linha de erro faz parte da demonstração: `Endereco` não tem a anotação de propósito.
 
 ## Cenários verificados
 
@@ -92,8 +117,11 @@ A última linha faz parte da demonstração: `Endereco` não tem a anotação de
 |---|---|
 | Classes com a anotação, na forma curta e na completa | O nome da tabela é impresso |
 | Classe sem a anotação | Mensagem de erro, sem encerrar o programa |
+| Anotação com nome vazio ou só com espaços | Mensagem de erro com o nome da classe |
+| Consulta de uma classe com atributo `static` | O atributo `static` não entra nas colunas |
+| Consulta de uma classe sem atributos | Mensagem de erro com o nome da classe |
 | Trocar o nome só na anotação de `Cliente` | A saída muda, sem alterar `Main` nem `LeitorDeTabela` |
-| Trocar `RUNTIME` por `CLASS` | As três classes caem na mensagem de erro |
+| Trocar `RUNTIME` por `CLASS` | A leitura das três classes e as consultas caem na mensagem de erro |
 
 ## Organização do código
 
@@ -102,9 +130,11 @@ A última linha faz parte da demonstração: `Endereco` não tem a anotação de
 | [Tabela](src/reflections/Tabela.java) | Anotação que guarda o nome da tabela |
 | [Cliente](src/reflections/Cliente.java), [Produto](src/reflections/Produto.java) e [Endereco](src/reflections/Endereco.java) | Classes usadas na demonstração |
 | [LeitorDeTabela](src/reflections/LeitorDeTabela.java) | Lê a anotação com reflection |
-| [Main](src/reflections/Main.java) | Chama o leitor para cada classe e imprime o resultado |
+| [MontadorDeConsulta](src/reflections/MontadorDeConsulta.java) | Monta o texto do `SELECT` com a tabela e os atributos |
+| [Main](src/reflections/Main.java) | Chama o leitor e o montador e imprime os resultados |
 
 ## Limites do projeto
 
-- O programa só lê e imprime o nome da tabela. Não há banco de dados nem comandos SQL.
+- A consulta é só um texto impresso. Não há banco de dados, e nenhum comando é executado.
+- As colunas têm o mesmo nome dos atributos. O Java não garante a ordem em que `getDeclaredFields()` os devolve, então a ordem das colunas pode variar.
 - As classes lidas são definidas no código, em `Main`.
