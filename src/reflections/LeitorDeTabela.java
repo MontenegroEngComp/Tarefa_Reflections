@@ -10,6 +10,12 @@ public class LeitorDeTabela {
         }
 
         Tabela tabela = classe.getAnnotation(Tabela.class);
+
+        // O compilador obriga a informar um texto, mas aceita um texto vazio.
+        if (tabela.value().isBlank()) {
+            throw new IllegalArgumentException(
+                    "A classe " + classe.getSimpleName() + " tem a anotação @Tabela, mas sem o nome da tabela");
+        }
         return tabela.value();
     }
 }
